@@ -33,7 +33,13 @@ body.lights-off .scene{filter:brightness(.55)}body.lights-off .lamp:after{box-sh
 .fish{position:absolute;width:34px;height:18px;border-radius:50%;animation:swim 7s ease-in-out infinite alternate}
 .fish:after{content:"";position:absolute;inset-inline-end:-12px;top:2px;border:7px solid transparent;border-inline-start:12px solid inherit}
 @keyframes swim{from{transform:translateX(0)}to{transform:translateX(-120px) scaleX(-1)}}
-.plant{position:absolute;bottom:0;width:10px;height:64px;background:#16a34a;border-radius:50%}
+.plant{position:absolute;bottom:0;width:10px;height:64px;background:linear-gradient(#22c55e,#15803d);border-radius:50%}
+.aquarium:before{content:"";position:absolute;inset:0 0 auto;height:26px;background:linear-gradient(#fef9c3cc,#fef9c300);pointer-events:none}
+.stone{position:absolute;bottom:4px;border-radius:50%;background:#78716c;box-shadow:inset -6px -4px 0 #0003}
+.bubble{position:absolute;bottom:8px;width:7px;height:7px;border-radius:50%;border:1px solid #e0f2fe;background:#e0f2fe55;animation:rise 4s linear infinite}
+@keyframes rise{to{transform:translateY(-120px);opacity:0}}
+.aquarium .back{position:absolute;top:10px;inset-inline-start:10px;z-index:2;display:none}
+.aquarium.zoom .back{display:block}
 .controls{position:fixed;bottom:14px;inset-inline:14px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;background:#fffdf8e8;border:1px solid var(--line);border-radius:20px;padding:10px;backdrop-filter:blur(8px);z-index:30}
 button,select,input,textarea{font:inherit;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:#fff}
 button{cursor:pointer}button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
@@ -57,11 +63,22 @@ dialog::backdrop{background:#0007}.row{display:flex;justify-content:space-betwee
     <button class="lamp" style="left:42%" title="چراغ سقفی و آشپزخونه" onclick="toggleLights()"></button>
     <button class="lamp" style="left:58%" title="چراغ سقفی و آشپزخونه" onclick="toggleLights()"></button>
     <div id="desks"></div>
-    <div class="aquarium" id="aquarium" title="آکواریوم؛ برای زوم بزن" onclick="this.classList.toggle('zoom')">
-      <span class="fish" style="top:34px;right:36px;background:#fb923c"></span>
-      <span class="fish" style="top:76px;right:110px;background:#f472b6;animation-duration:9s"></span>
-      <span class="fish" style="top:104px;right:60px;background:#facc15;animation-duration:11s"></span>
+    <div class="aquarium" id="aquarium" title="آکواریوم؛ برای زوم بزن" onclick="zoomAquarium(event)">
+      <button class="back" onclick="unzoomAquarium(event)">برگشت به نمای کلی</button>
+      <span class="fish" style="top:30px;right:36px;background:#fb923c"></span>
+      <span class="fish" style="top:64px;right:110px;background:#f472b6;animation-duration:9s"></span>
+      <span class="fish" style="top:96px;right:60px;background:#facc15;animation-duration:11s"></span>
+      <span class="fish" style="top:48px;right:170px;background:#38bdf8;animation-duration:8s"></span>
+      <span class="fish" style="top:112px;right:150px;background:#a78bfa;animation-duration:10s"></span>
+      <span class="fish" style="top:82px;right:200px;background:#34d399;animation-duration:12s"></span>
       <span class="plant" style="right:24px"></span><span class="plant" style="left:30px;height:44px"></span>
+      <span class="plant" style="right:120px;height:52px"></span>
+      <span class="stone" style="right:50px;width:44px;height:20px"></span>
+      <span class="stone" style="left:60px;width:34px;height:16px"></span>
+      <span class="stone" style="right:150px;width:26px;height:13px"></span>
+      <span class="bubble" style="right:40px"></span>
+      <span class="bubble" style="right:130px;animation-delay:1.3s"></span>
+      <span class="bubble" style="left:44px;animation-delay:2.2s"></span>
     </div>
   </section>
 </main>
@@ -155,19 +172,63 @@ function editTeam(){
   if(!text) return;
   try{ team = JSON.parse(text); save(); render(); }catch(e){ alert("JSON درست نیست."); }
 }
+function zoomAquarium(e){ document.getElementById("aquarium").classList.add("zoom"); }
+function unzoomAquarium(e){ e.stopPropagation(); document.getElementById("aquarium").classList.remove("zoom"); }
 function toggleLights(){ document.body.classList.toggle("lights-off"); }
 function addAgenda(){
   const v = document.getElementById("agendaInput").value.trim(); if(!v) return;
   team.agenda = team.agenda||[]; team.agenda.push(v); save(); render();
   document.getElementById("agendaInput").value="";
 }
-let audio = null;
+// پخش رادیو: اگر ایستگاه chunkUrl داشته باشد (الگوی نشانی با {seq})، تکه‌های
+// بزرگ‌تر پیوسته پیش‌خوانی می‌شوند، حدود یک دقیقه بافر نگه داشته می‌شود و
+// مرز تکه‌ها با هم‌ترازی زمانی و کراس‌فید کوتاه بدون فاصله به هم می‌رسند.
+// اگر فقط url مستقیم باشد، همان پخش مستقیم با بازیابی خودکار هنگام گیرکردن است.
+let audio = null, radioCtx = null, radioStop = false;
+async function playChunks(station, btn){
+  radioCtx = new (window.AudioContext||window.webkitAudioContext)();
+  radioStop = false;
+  let seq = 0, nextStart = 0, bufferedUntil = 0;
+  const CROSSFADE = 0.35, TARGET_BUFFER = 60; // ثانیه
+  async function fetchChunk(n){
+    const url = station.chunkUrl.replace("{seq}", n);
+    const r = await fetch(url); if(!r.ok) throw new Error("chunk "+r.status);
+    return radioCtx.decodeAudioData(await r.arrayBuffer());
+  }
+  while(!radioStop){
+    try{
+      const ahead = bufferedUntil - radioCtx.currentTime;
+      if(ahead > TARGET_BUFFER){ await new Promise(r=>setTimeout(r,1000)); continue; }
+      const buf = await fetchChunk(seq++);
+      if(radioStop) break;
+      const src = radioCtx.createBufferSource(); src.buffer = buf;
+      const gain = radioCtx.createGain(); src.connect(gain); gain.connect(radioCtx.destination);
+      const startAt = Math.max(radioCtx.currentTime + 0.05, nextStart - CROSSFADE);
+      gain.gain.setValueAtTime(0, startAt);
+      gain.gain.linearRampToValueAtTime(1, startAt + CROSSFADE);
+      gain.gain.setValueAtTime(1, Math.max(startAt + CROSSFADE, startAt + buf.duration - CROSSFADE));
+      gain.gain.linearRampToValueAtTime(0, startAt + buf.duration);
+      src.start(startAt);
+      nextStart = startAt + buf.duration;
+      bufferedUntil = nextStart;
+    }catch(e){ await new Promise(r=>setTimeout(r,1500)); }
+  }
+}
 function toggleRadio(){
   const btn = document.getElementById("radioBtn");
-  if(audio){ audio.pause(); audio.removeAttribute("src"); audio.load(); audio=null; btn.textContent="پخش رادیو"; return; }
+  if(audio || radioCtx){
+    radioStop = true;
+    if(audio){ audio.pause(); audio.removeAttribute("src"); audio.load(); audio=null; }
+    if(radioCtx){ radioCtx.close(); radioCtx=null; }
+    btn.textContent="پخش رادیو"; return;
+  }
   const s = team.stations[Number(document.getElementById("station").value||0)];
-  if(!s || !s.url){ alert("نشانی پخش این ایستگاه در team.json ثبت نشده است."); return; }
-  audio = new Audio(s.url); audio.play(); btn.textContent="توقف رادیو";
+  if(!s || (!s.url && !s.chunkUrl)){ alert("نشانی پخش این ایستگاه در team.json ثبت نشده است."); return; }
+  btn.textContent="توقف رادیو";
+  if(s.chunkUrl){ playChunks(s, btn); return; }
+  audio = new Audio(s.url); audio.preload = "auto";
+  audio.addEventListener("stalled", ()=>{ if(audio) audio.load(), audio.play().catch(()=>{}); });
+  audio.play().catch(()=>{ btn.textContent="پخش رادیو"; audio=null; });
 }
 function speak(text){
   const u = new SpeechSynthesisUtterance(text); u.lang="fa-IR"; speechSynthesis.speak(u);
