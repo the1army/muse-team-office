@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>دفتر تیم</title>
+<style>
+:root{--bg:#f4efe6;--card:#fffdf8;--ink:#2b2620;--muted:#7a7163;--accent:#0e7c6f;--line:#e5dccb}
+*{box-sizing:border-box}body{margin:0;font-family:Tahoma,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:14px 18px}
+h1{font-size:20px;margin:0}.pill{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px}
+main{padding:0 18px 90px}
+.scene{position:relative;border-radius:24px;overflow:hidden;background:linear-gradient(#cfe8ef 0 34%,#f7e8cf 34% 100%);min-height:520px;border:1px solid var(--line);perspective:900px}
+.floor{position:absolute;inset:46% 0 0;background:repeating-linear-gradient(90deg,#e8d3ae 0 90px,#dfc69c 90px 92px);transform:rotateX(48deg);transform-origin:top}
+.window{position:absolute;top:26px;inset-inline-start:26px;width:230px;height:150px;border-radius:16px;background:linear-gradient(#a8d8ea,#e8f6fb);border:6px solid #fff;box-shadow:0 8px 24px #0002;padding:10px;font-size:13px}
+.lamp{position:absolute;top:0;width:54px;height:74px;cursor:pointer;background:none;border:0}
+.lamp:before{content:"";position:absolute;top:0;left:26px;width:2px;height:34px;background:#555}
+.lamp:after{content:"";position:absolute;top:34px;left:4px;width:46px;height:30px;border-radius:46px 46px 8px 8px;background:#334155;box-shadow:0 14px 28px #ffd97a99}
+body.lights-off .scene{filter:brightness(.55)}body.lights-off .lamp:after{box-shadow:none}
+.desk{position:absolute;width:150px;text-align:center;background:none;border:0;cursor:pointer;font:inherit}
+.desk .name{display:inline-block;background:#fffdf8ee;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700}
+.person{width:64px;height:64px;margin:4px auto 0;border-radius:50% 50% 46% 46%;position:relative;box-shadow:inset -8px -10px 0 #0001}
+.person:before,.person:after{content:"";position:absolute;top:26px;width:9px;height:12px;border-radius:50%;background:#26221d}
+.person:before{left:18px}.person:after{right:18px}
+.smile{position:absolute;left:24px;top:42px;width:16px;height:8px;border-bottom:3px solid #26221d;border-radius:50%}
+.table{height:34px;margin-top:-6px;border-radius:10px;background:#b08968;box-shadow:0 8px 0 #8a684a}
+.monitor{width:52px;height:34px;margin:-38px auto 0;background:#1f2937;border:3px solid #111827;border-radius:6px;position:relative}
+.monitor:after{content:"";position:absolute;inset:4px;background:linear-gradient(135deg,#67e8f9,#0e7c6f);border-radius:3px}
+.idle .monitor:after{background:#475569}.idle .person{filter:saturate(.55)}
+.status{font-size:12px;color:var(--muted);margin-top:8px}
+.aquarium{position:absolute;bottom:26px;inset-inline-end:26px;width:250px;height:150px;border-radius:14px;border:5px solid #dbeafe;background:linear-gradient(#7dd3fc,#0369a1);cursor:zoom-in;overflow:hidden;transition:all .45s ease;z-index:5}
+.aquarium.zoom{width:min(92%,760px);height:min(78%,460px);bottom:8%;inset-inline-end:4%;cursor:zoom-out;z-index:20}
+.fish{position:absolute;width:34px;height:18px;border-radius:50%;animation:swim 7s ease-in-out infinite alternate}
+.fish:after{content:"";position:absolute;inset-inline-end:-12px;top:2px;border:7px solid transparent;border-inline-start:12px solid inherit}
+@keyframes swim{from{transform:translateX(0)}to{transform:translateX(-120px) scaleX(-1)}}
+.plant{position:absolute;bottom:0;width:10px;height:64px;background:#16a34a;border-radius:50%}
+.controls{position:fixed;bottom:14px;inset-inline:14px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;background:#fffdf8e8;border:1px solid var(--line);border-radius:20px;padding:10px;backdrop-filter:blur(8px);z-index:30}
+button,select,input,textarea{font:inherit;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:#fff}
+button{cursor:pointer}button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+dialog{border:1px solid var(--line);border-radius:20px;max-width:min(560px,92vw);width:560px;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#0007}.row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px dashed var(--line)}
+.row b{color:var(--muted);font-weight:400}.agenda li{margin:6px 0}
+@media(max-width:640px){.scene{min-height:640px}.window{width:180px}.desk{width:118px}.aquarium{width:190px;height:120px}}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="officeName">دفتر تیم</h1>
+  <span class="pill" id="clock"></span>
+  <span class="pill" id="weather">هوای تهران: در حال دریافت…</span>
+  <span class="pill" id="summary"></span>
+</header>
+<main>
+  <section class="scene" id="scene" aria-label="دفتر سه‌بعدی تیم">
+    <div class="floor"></div>
+    <div class="window"><b>پنجره تهران</b><div id="windowWeather">…</div></div>
+    <button class="lamp" style="left:42%" title="چراغ سقفی و آشپزخونه" onclick="toggleLights()"></button>
+    <button class="lamp" style="left:58%" title="چراغ سقفی و آشپزخونه" onclick="toggleLights()"></button>
+    <div id="desks"></div>
+    <div class="aquarium" id="aquarium" title="آکواریوم؛ برای زوم بزن" onclick="this.classList.toggle('zoom')">
+      <span class="fish" style="top:34px;right:36px;background:#fb923c"></span>
+      <span class="fish" style="top:76px;right:110px;background:#f472b6;animation-duration:9s"></span>
+      <span class="fish" style="top:104px;right:60px;background:#facc15;animation-duration:11s"></span>
+      <span class="plant" style="right:24px"></span><span class="plant" style="left:30px;height:44px"></span>
+    </div>
+  </section>
+</main>
+
+<div class="controls">
+  <select id="station" aria-label="ایستگاه رادیو"></select>
+  <button class="primary" id="radioBtn" onclick="toggleRadio()">پخش رادیو</button>
+  <button onclick="toggleLights()">چراغ</button>
+  <button onclick="startMeeting()">جلسه صوتی</button>
+  <button onclick="document.getElementById('agendaDlg').showModal()">دستور جلسه</button>
+  <button onclick="editTeam()">ویرایش تیم</button>
+</div>
+
+<dialog id="detailDlg"><div id="detail"></div><form method="dialog"><button>بستن</button></form></dialog>
+<dialog id="agendaDlg">
+  <h3>دستور جلسه</h3>
+  <ul class="agenda" id="agenda"></ul>
+  <input id="agendaInput" placeholder="موضوع تازه" style="width:70%">
+  <button onclick="addAgenda()">افزودن</button>
+  <form method="dialog"><button>بستن</button></form>
+</dialog>
+
+<script>
+const DEFAULT_TEAM = {
+  officeName: "دفتر تیم",
+  members: [
+    {id:"founder",name:"بنیان‌گذار",role:"تصمیم‌گیر نهایی",color:"#f5a623",status:"ready",currentWork:"",latestReport:"",nextStep:"",lastCompletedWork:"",lastCompletedAt:null,updatedAt:null},
+    {id:"manager",name:"مدیر تیم",role:"هماهنگ‌کننده",color:"#0e7c6f",status:"waiting",currentWork:"",latestReport:"",nextStep:"",lastCompletedWork:"",lastCompletedAt:null,updatedAt:null},
+    {id:"member-1",name:"عضو یک",role:"نقش عضو یک",color:"#ff6b57",status:"waiting",currentWork:"",latestReport:"",nextStep:"",lastCompletedWork:"",lastCompletedAt:null,updatedAt:null},
+    {id:"member-2",name:"عضو دو",role:"نقش عضو دو",color:"#7c5cd6",status:"waiting",currentWork:"",latestReport:"",nextStep:"",lastCompletedWork:"",lastCompletedAt:null,updatedAt:null}
+  ],
+  // نشانی پخش هر ایستگاه را در team.json خودتان بگذارید؛ پیش‌فرض رادیو شمرون است.
+  stations: [
+    {name:"رادیو شمرون",url:""},{name:"رادیو فردا",url:""},{name:"بی‌بی‌سی فارسی",url:""},
+    {name:"رادیو شما",url:""},{name:"رادیو همراه",url:""},{name:"رادیو یار",url:""},
+    {name:"۶۷۰ لس‌آنجلس",url:""},{name:"نواهنگ",url:""},{name:"ملودی ایران",url:""},{name:"رادیو شادی",url:""}
+  ],
+  agenda: ["بررسی کارهای در جریان","گزارش هر عضو","قدم بعدی هر کار"]
+};
+let team = load();
+function load(){
+  try{ const saved = localStorage.getItem("muse-team-office"); if(saved) return JSON.parse(saved); }catch(e){}
+  return structuredClone(DEFAULT_TEAM);
+}
+function save(){ localStorage.setItem("muse-team-office", JSON.stringify(team)); }
+fetch("team.json").then(r=>r.ok?r.json():null).then(data=>{
+  if(data && !localStorage.getItem("muse-team-office")){ team = data; render(); }
+}).catch(()=>{});
+
+const POS = [[8,52],[30,58],[52,52],[72,58],[16,72],[40,76],[62,72],[82,76],[24,40],[66,40]];
+function isIdle(m){ return m.status==="waiting"||m.status==="ready"||!m.currentWork; }
+function isStale(m){ return m.updatedAt && (Date.now()-new Date(m.updatedAt)) > 2*3600*1000; }
+function workText(m){
+  if(isIdle(m)) return "کاری گردنش نیست؛ بیکار است";
+  if(isStale(m)) return "کار فعلی تأیید نشده؛ آخرین وضعیت قدیمی است";
+  return m.currentWork;
+}
+function fmtTime(t){ return t ? new Intl.DateTimeFormat("fa-IR",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Tehran"}).format(new Date(t)) : "ثبت نشده"; }
+
+function render(){
+  document.getElementById("officeName").textContent = team.officeName || "دفتر تیم";
+  const working = team.members.filter(m=>!isIdle(m)&&!isStale(m)).length;
+  document.getElementById("summary").textContent = working + " نفر سر کار، " + (team.members.length-working) + " نفر بیکار";
+  document.getElementById("desks").innerHTML = team.members.map((m,i)=>{
+    const [x,y] = POS[i%POS.length];
+    return `<button class="desk ${isIdle(m)?"idle":""}" style="left:${x}%;top:${y}%" onclick="showDetail('${m.id}')">
+      <span class="name">${m.name}</span>
+      <div class="person" style="background:${m.color||"#94a3b8"}"><span class="smile"></span></div>
+      <div class="monitor"></div><div class="table"></div>
+      <div class="status">${workText(m)}</div></button>`;
+  }).join("");
+  const sel = document.getElementById("station");
+  if(!sel.options.length) sel.innerHTML = team.stations.map((s,i)=>`<option value="${i}">${s.name}</option>`).join("");
+  document.getElementById("agenda").innerHTML = (team.agenda||[]).map(a=>`<li>${a}</li>`).join("");
+}
+function showDetail(id){
+  const m = team.members.find(x=>x.id===id); if(!m) return;
+  document.getElementById("detail").innerHTML = `<h3>${m.name}</h3>
+    <div class="row"><b>نقش</b><span>${m.role||"ثبت نشده"}</span></div>
+    <div class="row"><b>وضعیت فعلی</b><span>${isIdle(m)?"بیکار":"در حال کار"}</span></div>
+    <div class="row"><b>کار فعلی</b><span>${workText(m)}</span></div>
+    <div class="row"><b>آخرین کار انجام‌شده</b><span>${m.lastCompletedWork||"ثبت نشده"}</span></div>
+    <div class="row"><b>زمان تمام‌شدن</b><span>${fmtTime(m.lastCompletedAt)}</span></div>
+    <div class="row"><b>آخرین گزارش</b><span>${m.latestReport||"ثبت نشده"}</span></div>
+    <div class="row"><b>قدم بعدی</b><span>${m.nextStep||"ثبت نشده"}</span></div>
+    <div class="row"><b>آخرین به‌روزرسانی</b><span>${fmtTime(m.updatedAt)}</span></div>`;
+  document.getElementById("detailDlg").showModal();
+}
+function editTeam(){
+  const text = prompt("داده تیم را به‌صورت JSON ویرایش کنید:", JSON.stringify(team,null,2));
+  if(!text) return;
+  try{ team = JSON.parse(text); save(); render(); }catch(e){ alert("JSON درست نیست."); }
+}
+function toggleLights(){ document.body.classList.toggle("lights-off"); }
+function addAgenda(){
+  const v = document.getElementById("agendaInput").value.trim(); if(!v) return;
+  team.agenda = team.agenda||[]; team.agenda.push(v); save(); render();
+  document.getElementById("agendaInput").value="";
+}
+let audio = null;
+function toggleRadio(){
+  const btn = document.getElementById("radioBtn");
+  if(audio){ audio.pause(); audio.removeAttribute("src"); audio.load(); audio=null; btn.textContent="پخش رادیو"; return; }
+  const s = team.stations[Number(document.getElementById("station").value||0)];
+  if(!s || !s.url){ alert("نشانی پخش این ایستگاه در team.json ثبت نشده است."); return; }
+  audio = new Audio(s.url); audio.play(); btn.textContent="توقف رادیو";
+}
+function speak(text){
+  const u = new SpeechSynthesisUtterance(text); u.lang="fa-IR"; speechSynthesis.speak(u);
+}
+function startMeeting(){
+  const lines = team.members.map(m=> m.name + ": " + workText(m));
+  speak("جلسه تیم شروع شد. " + lines.join(". ") + ". جلسه تمام شد.");
+}
+function tickClock(){
+  document.getElementById("clock").textContent =
+    new Intl.DateTimeFormat("fa-IR",{dateStyle:"full",timeStyle:"short",timeZone:"Asia/Tehran"}).format(new Date());
+}
+async function weather(){
+  try{
+    const r = await fetch("https://api.open-meteo.com/v1/forecast?latitude=35.6892&longitude=51.3890&current=temperature_2m,relative_humidity_2m,wind_speed_10m&timezone=Asia%2FTehran");
+    const d = await r.json(); const c = d.current;
+    const text = `تهران ${Math.round(c.temperature_2m)} درجه، رطوبت ${c.relative_humidity_2m}٪، باد ${Math.round(c.wind_speed_10m)} کیلومتر بر ساعت`;
+    document.getElementById("weather").textContent = "هوای تهران: " + text;
+    document.getElementById("windowWeather").textContent = text;
+  }catch(e){
+    document.getElementById("weather").textContent = "هوای تهران: در دسترس نیست";
+  }
+}
+render(); tickClock(); weather();
+setInterval(tickClock, 30000); setInterval(weather, 30*60*1000); setInterval(render, 30000);
+</script>
+</body>
+</html>
